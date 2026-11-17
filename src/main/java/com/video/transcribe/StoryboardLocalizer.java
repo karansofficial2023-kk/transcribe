@@ -166,6 +166,7 @@ public final class StoryboardLocalizer {
         List<Path> contracts = new ArrayList<>();
         for (Language target : targets) {
             if (target.code().equals(sourceLanguage.code())) continue;
+            promptLanguage = target.name();                 // the audit/repair prompts name the TARGET language (not always Hindi)
             Glossary glossary = Glossary.load(target.code(), config.getStoryboardMaterialsDir(), baseName);
             TerminologyGlossary terminology = TerminologyGlossary.load(target.code(), config.getStoryboardMaterialsDir(), baseName);
             StoryboardTranslator.Result result = translateWithEngine(source, sourceLanguage, target, glossary, terminology);
@@ -289,6 +290,9 @@ public final class StoryboardLocalizer {
             + "\nNext context (do not translate): " + next;
     }
 
+    /** Name of the language being localized, used in every Qwen audit/repair prompt. */
+    private String promptLanguage = "Hindi";
+
     /** Qwen is loaded only after the MADLAD worker closes. A repaired line remains teacher-reviewable. */
     private void repairAudioTranslationWithSecondModel(StoryboardDocument source, StoryboardTranslator.Result result,
             Language from, Language to, Glossary glossary, TerminologyGlossary terminology) {
@@ -342,7 +346,7 @@ public final class StoryboardLocalizer {
                     // The lexical back-translation overlap is a weak signal (synonyms: "pipe"/"tube"): it only rules out a line that is
                     // plainly unrelated. The bilingual audit below decides faithfulness.
                     if (kept < 0.25) { rejected = "its back-translation kept only " + Math.round(kept * 100) + "% of the key words"; continue; }
-                    String prompt = "English source: " + original.getSentence() + "\nHindi candidate: " + candidate
+                    String prompt = "English source: " + original.getSentence() + "\n" + promptLanguage + " candidate: " + candidate
                         + "\nCheck every scientific agent, action, object, negation, formula, number and unit. "
                         + "Mark faithful false if any claim is lost, invented, or changed. Return JSON only.";
                     var audit = com.google.gson.JsonParser.parseString(ollama.generateStructured(
@@ -404,12 +408,12 @@ public final class StoryboardLocalizer {
         String terms = terminology == null ? "" : terminology.hints(original.getSentence());
         String feedback = (rejected.isBlank() ? "" : "\nThe previous attempt was rejected because: " + rejected
             + ". Translate every clause of the English line and add nothing that is not in it.")
-            + (terms.isBlank() ? "" : "\nRequired school terminology (use exactly these Hindi words): " + terms);
+            + (terms.isBlank() ? "" : "\nRequired school terminology (use exactly these " + promptLanguage + " words): " + terms);
         String prompt;
         if (finding.startsWith("number ") || finding.startsWith("formula or symbol")) {
-            prompt = "English source: " + original.getSentence() + neighboringEnglish(source, index) + "\nCurrent Hindi: "
+            prompt = "English source: " + original.getSentence() + neighboringEnglish(source, index) + "\nCurrent " + promptLanguage + ": "
                 + translated.getSentence() + "\nQA finding: " + finding
-                + "\nWrite a complete faithful Hindi sentence. Include every exact number, unit and chemical formula "
+                + "\nWrite a complete faithful " + promptLanguage + " sentence. Include every exact number, unit and chemical formula "
                 + "from English; do not omit clauses. Return JSON only." + feedback;
             return com.google.gson.JsonParser.parseString(ollama.generateStructured(
                 "You are a careful Grade 10 science translator. Preserve all source facts exactly.",
@@ -417,10 +421,10 @@ public final class StoryboardLocalizer {
         }
         // The current Hindi is deliberately NOT shown: when it is unrelated to the English it only misleads the model.
         prompt = "English source: " + original.getSentence() + neighboringEnglish(source, index)
-            + "\nTranslate only the English source, every clause of it, as natural Hindi. Context only disambiguates terms; "
+            + "\nTranslate only the English source, every clause of it, as natural " + promptLanguage + ". Context only disambiguates terms; "
             + "do not include context facts. Return JSON only." + feedback;
         return com.google.gson.JsonParser.parseString(ollama.generateStructured(
-            "You translate Grade 10 science lessons faithfully from English to Hindi.",
+            "You translate Grade 10 science lessons faithfully from English to " + promptLanguage + ".",
             prompt, candidateSchema, 900)).getAsJsonObject().get("candidate").getAsString().trim();
     }
 
@@ -432,10 +436,10 @@ public final class StoryboardLocalizer {
         for (String sentence : sentences) {
             String terms = terminology == null ? "" : terminology.hints(sentence);
             String prompt = "English sentence: " + sentence
-                + "\nTranslate exactly this sentence into natural Hindi, keeping formulas and numbers unchanged. Return JSON only."
-                + (terms.isBlank() ? "" : "\nRequired school terminology (use exactly these Hindi words): " + terms);
+                + "\nTranslate exactly this sentence into natural " + promptLanguage + ", keeping formulas and numbers unchanged. Return JSON only."
+                + (terms.isBlank() ? "" : "\nRequired school terminology (use exactly these " + promptLanguage + " words): " + terms);
             String hindi = com.google.gson.JsonParser.parseString(ollama.generateStructured(
-                "You translate Grade 10 science lessons faithfully from English to Hindi.",
+                "You translate Grade 10 science lessons faithfully from English to " + promptLanguage + ".",
                 prompt, candidateSchema, 600)).getAsJsonObject().get("candidate").getAsString().trim();
             if (hindi.isBlank()) return null;
             if (joined.length() > 0) joined.append(' ');
@@ -472,9 +476,9 @@ public final class StoryboardLocalizer {
                 var answer = com.google.gson.JsonParser.parseString(ollama.generateStructured(
                     "You are a strict bilingual Grade 10 science translation examiner. Compare each pair literally. "
                     + "Check entities, actions, negation, values, units, formulas and technical terms. "
-                    + "Use adjacent English only to resolve ambiguous words. Judge only whether the Hindi preserves "
+                    + "Use adjacent English only to resolve ambiguous words. Judge only whether the " + promptLanguage + " preserves "
                     + "its paired English line; facts in adjacent lines must not be required or credited. "
-                    + "If the paired English appears scientifically wrong or ambiguous, classify it as source_wording_issue or source_formula_ambiguity and keep faithful true when Hindi preserves it; never blame Hindi for a source defect. "
+                    + "If the paired English appears scientifically wrong or ambiguous, classify it as source_wording_issue or source_formula_ambiguity and keep faithful true when " + promptLanguage + " preserves it; never blame " + promptLanguage + " for a source defect. "
                     + "Do not flag style, fluency, synonyms, or emotional nuance. Do not invent a correction. "
                     + "Mark faithful false only for a clear omission or factual change and quote the exact differing phrases in concern. "
                     + "If uncertain, mark faithful true. Return every id once as JSON findings.",
@@ -538,20 +542,20 @@ public final class StoryboardLocalizer {
             var original = source.getScenes().get(index).getSegments().get(0);
             var translated = result.storyboard().getScenes().get(index).getSegments().get(0);
             try {
-                String prompt = "English line: " + original.getSentence() + neighboringEnglish(source, index) + "\nCurrent Hindi: "
+                String prompt = "English line: " + original.getSentence() + neighboringEnglish(source, index) + "\nCurrent " + promptLanguage + ": "
                     + translated.getSentence() + "\nDetected concern: " + item.getOrDefault("problem", "")
-                    + "\nProvide one faithful Hindi replacement for the exact English line. Preserve every "
+                    + "\nProvide one faithful " + promptLanguage + " replacement for the exact English line. Preserve every "
                     + "chemical identity, agent, action, negation, formula, number and unit. "
                     + "If the English sounds wrong, translate it literally. Return JSON only."
                     + (terminology == null || terminology.hints(original.getSentence()).isBlank() ? ""
-                        : "\nRequired school terminology (use exactly these Hindi words): " + terminology.hints(original.getSentence()));
+                        : "\nRequired school terminology (use exactly these " + promptLanguage + " words): " + terminology.hints(original.getSentence()));
                 String candidate = com.google.gson.JsonParser.parseString(ollama.generateStructured(
-                    "You translate Grade 10 science lessons accurately from English into Hindi.",
+                    "You translate Grade 10 science lessons accurately from English into " + promptLanguage + ".",
                     prompt, candidateSchema, 800)).getAsJsonObject().get("candidate").getAsString().trim();
                 if (terminology != null) candidate = terminology.normalize(original.getSentence(), candidate);
                 if (candidate.isBlank() || candidate.equals(translated.getSentence())
                     || StoryboardTranslator.problem(original.getSentence(), candidate, to) != null) continue;
-                String auditPrompt = "English source: " + original.getSentence() + "\nHindi candidate: " + candidate
+                String auditPrompt = "English source: " + original.getSentence() + "\n" + promptLanguage + " candidate: " + candidate
                     + "\nCompare literally. Ignore style. Check scientific entities, actions, negation, "
                     + "formulas, numbers and units. If uncertain, mark faithful false. Return JSON only.";
                 var audit = com.google.gson.JsonParser.parseString(ollama.generateStructured(
