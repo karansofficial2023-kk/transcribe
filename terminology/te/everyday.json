@@ -1,0 +1,91 @@
+{
+  "_about": "Everyday words of children's lessons (objects, fruit, home items). status 'approved' = confirmed by a teacher (A Colour Hunt review): the preferred word is enforced and known wrong words are replaced. status 'proposed' = not yet confirmed: only the listed WRONG words (seen in real output) are replaced and every use is reported for sign-off. An alias 'wrong=>right' is replaced exactly; a plain alias is replaced by 'preferred' (keeping a case ending such as ని, కు).",
+  "banana": {
+    "preferred": "అరటిపండు",
+    "aliases": [
+      "బంగాళాదుంప",
+      "బంగాళదుంప",
+      "బనానా"
+    ],
+    "subject": "everyday",
+    "status": "approved",
+    "reviewed_by": "teacher, A Colour Hunt"
+  },
+  "leaf": {
+    "preferred": "ఆకు",
+    "aliases": [
+      "పువ్వు",
+      "లీఫ్"
+    ],
+    "subject": "everyday",
+    "status": "approved",
+    "reviewed_by": "teacher, A Colour Hunt"
+  },
+  "cushion": {
+    "preferred": "దిండు",
+    "aliases": [
+      "మృదువైన కుర్చీ=>దిండు",
+      "కుర్చీ",
+      "కుషన్"
+    ],
+    "subject": "everyday",
+    "status": "approved",
+    "reviewed_by": "teacher, A Colour Hunt"
+  },
+  "mat": {
+    "preferred": "మ్యాట్",
+    "aliases": [
+      "మట్టి",
+      "మాట్",
+      "మటి"
+    ],
+    "subject": "everyday",
+    "status": "approved",
+    "reviewed_by": "teacher, A Colour Hunt"
+  },
+  "colour hunt": {
+    "preferred": "రంగుల వేట",
+    "aliases": [
+      "రంగు వేటా",
+      "రంగు వేట"
+    ],
+    "subject": "everyday",
+    "status": "approved",
+    "reviewed_by": "teacher, A Colour Hunt"
+  },
+  "basket": {
+    "preferred": "బుట్ట",
+    "aliases": [
+      "బాక్స్",
+      "బాక్సు"
+    ],
+    "source_excludes": [
+      "box",
+      "boxes"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "baskets": {
+    "preferred": "బుట్టలు",
+    "aliases": [
+      "బాక్సులు",
+      "బాక్సుల"
+    ],
+    "source_excludes": [
+      "box",
+      "boxes"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "leaf green": {
+    "preferred": "ఆకు ఆకుపచ్చ",
+    "aliases": [
+      "ఆకు పచ్చని"
+    ],
+    "subject": "everyday",
+    "status": "approved",
+    "reviewed_by": "teacher, A Colour Hunt"
+  }
+}

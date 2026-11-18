@@ -1,0 +1,26 @@
+{
+  "_about": "Everyday words of children's lessons. 'approved' = confirmed by a teacher (A Colour Hunt review); 'proposed' = only known WRONG words are replaced and every use is reported for sign-off.",
+  "colour hunt": {
+    "preferred": "रंग की खोज",
+    "aliases": [
+      "रंग का शिकार",
+      "रंग शिकार"
+    ],
+    "subject": "everyday",
+    "status": "approved",
+    "reviewed_by": "teacher, A Colour Hunt"
+  },
+  "basket": {
+    "preferred": "टोकरी",
+    "aliases": [
+      "कौन सा बैग मिलता है=>कौन सी टोकरी मिलती है",
+      "बैग"
+    ],
+    "source_excludes": [
+      "bag",
+      "bags"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  }
+}

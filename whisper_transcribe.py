@@ -439,6 +439,101 @@ def _rescue_tail_window(model, audio_path, result, language, prompt):
         return 0
 
 
+LOW_WORD_PROBABILITY = 0.5
+WORD_RESCUE_LIMIT = 14
+
+
+def better_reading(old, candidates):
+    """The candidate reading to take instead of a doubtful word, or None.
+
+    `old` and every candidate are {"word", "start", "end", "probability"}. A candidate must overlap the old word in time, be a
+    different word that still looks like it (a truncation such as "hun" -> "hunt", or a near spelling), and be clearly more
+    probable: Whisper's long decode sometimes cuts the last syllable of the last word (seen: "What a lovely colour hunt!" became
+    "...color, hun."), while the same audio decoded on its own gives the full word at 0.99."""
+    from difflib import SequenceMatcher
+    old_plain = _plain(old["word"])
+    best = None
+    for candidate in candidates:
+        new_plain = _plain(candidate["word"])
+        if not new_plain or new_plain == old_plain:
+            continue
+        overlap = min(old["end"], candidate["end"]) - max(old["start"], candidate["start"])
+        if overlap < -0.15:
+            continue
+        similar = new_plain.startswith(old_plain) or old_plain.startswith(new_plain) or SequenceMatcher(None, old_plain, new_plain).ratio() >= 0.6
+        if not similar:
+            continue
+        if candidate["probability"] < max(old["probability"] + 0.25, 0.6):
+            continue
+        if best is None or candidate["probability"] > best["probability"]:
+            best = candidate
+    return best
+
+
+def _keep_punctuation(old_word, new_word):
+    """The replacement takes the old word's trailing punctuation unless it brings its own."""
+    own = re.search(r"[.,!?;:]+$", new_word)
+    if own:
+        return new_word
+    tail = re.search(r"[.,!?;:]+$", old_word)
+    return new_word + (tail.group() if tail else "")
+
+
+def rescue_uncertain_words(model, audio_path, result, language):
+    """Doubtful words (probability < 0.5) are decoded again in a short window of their own and replaced when that decode is clearly
+    more confident AND the window agrees with the main decode on the words around it (so a hallucination cannot overwrite real text).
+    Fixes are recorded in result["word_rescue"]; the transcript keeps its timings."""
+    result["word_rescue"] = []
+    try:
+        from faster_whisper.audio import decode_audio
+        samples = decode_audio(audio_path, sampling_rate=16000)
+        total = len(samples) / 16000.0
+        doubtful = []
+        for si, segment in enumerate(result["segments"]):
+            for wi, word in enumerate(segment.get("words", [])):
+                token = _trim(word.get("word", ""))
+                if len(token) >= 2 and word.get("probability") is not None and word["probability"] < LOW_WORD_PROBABILITY and not token.isdigit():
+                    doubtful.append((si, wi))
+        last = result["segments"][-1] if result["segments"] else None
+        if last and last.get("words"):                      # the final word is cut off most often, whatever its probability
+            tail = (len(result["segments"]) - 1, len(last["words"]) - 1)
+            if last["words"][-1].get("probability", 1.0) < 0.9 and tail not in doubtful:
+                doubtful.append(tail)
+        for si, wi in doubtful[:WORD_RESCUE_LIMIT]:
+            word = result["segments"][si]["words"][wi]
+            begin = max(0.0, word["start"] - 4.0)
+            stop = min(total, word["end"] + 3.0)
+            if stop - begin < 1.0:
+                continue
+            segments, _info = model.transcribe(samples[int(begin * 16000):int(stop * 16000)], language=language, beam_size=5, word_timestamps=True,
+                                               condition_on_previous_text=False, vad_filter=False)
+            window = []
+            for seg in segments:
+                for w in seg.words or []:
+                    token, _removed = sanitize_script(w.word.strip(), language)
+                    if token:
+                        window.append({"word": token, "start": w.start + begin, "end": w.end + begin, "probability": w.probability})
+            around = [w for s in result["segments"] for w in s.get("words", []) if begin <= w["start"] <= stop and w is not word]
+            plain_window = {_plain(w["word"]) for w in window}
+            agree = sum(1 for w in around if _plain(w["word"]) in plain_window)
+            if around and agree < 0.6 * len(around):
+                continue
+            choice = better_reading(word, window)
+            if choice:
+                new_word = _keep_punctuation(word["word"], choice["word"])
+                result["word_rescue"].append({"from": word["word"], "to": new_word, "at": round(word["start"], 2),
+                                              "probability_before": round(word["probability"], 3), "probability_after": round(choice["probability"], 3)})
+                print(f"Word rescue: '{word['word']}' ({word['probability']:.2f}) -> '{new_word}' ({choice['probability']:.2f}) at {word['start']:.1f}s", file=sys.stderr)
+                word["word"], word["probability"] = new_word, choice["probability"]
+                segment = result["segments"][si]
+                segment["text"] = " ".join(w["word"] for w in segment["words"]) if segment["words"] else segment["text"]
+        if result["word_rescue"]:
+            result["text"] = " ".join(seg["text"] for seg in result["segments"]).strip()
+    except Exception as error:                      # a rescue failure must never lose the main transcript
+        print(f"Word rescue skipped: {error}", file=sys.stderr)
+    return len(result.get("word_rescue", []))
+
+
 def run_faster_whisper(model, audio_path, language, prompt, hotwords, condition, window=None,
                        beam_size=5, min_silence_duration_ms=2500):
     segments, info = model.transcribe(
@@ -566,6 +661,8 @@ def transcribe(audio_path, model_size="base", language=None, output_json=None, d
             prepared_audio, temp_audio_dir, audio_preparation = prepare_asr_audio(audio_path)
             result = run_faster_whisper(model, prepared_audio, language, prompt, hotwords, condition=condition, window=window)
             rescue_tail(model, audio_path, result, language, prompt)
+            if os.environ.get("WHISPER_WORD_RESCUE", "1") != "0":
+                rescue_uncertain_words(model, audio_path, result, language)
             loops = repetition_loops(s["text"] for s in result["segments"])
             retried = False
             if loops:
@@ -607,7 +704,8 @@ def transcribe(audio_path, model_size="base", language=None, output_json=None, d
                                  "hotwords": bool(hotwords), "model": str(model_size), "window_seconds": window or 30,
                                  "dropped_hallucinated_segments": result.get("dropped_segments", 0),
                                  "foreign_script_removed": result.get("foreign_script_removed", 0),
-                                 "tail_rescued_words": result.get("tail_rescued_words", 0), "condition_on_previous_text": condition}
+                                 "tail_rescued_words": result.get("tail_rescued_words", 0), "word_rescue": len(result.get("word_rescue", [])),
+                                 "condition_on_previous_text": condition}
             result["audio_preparation"] = audio_preparation
         except ImportError as import_error:
             if "faster_whisper" not in str(getattr(import_error, "name", "") or import_error):

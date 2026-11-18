@@ -1,0 +1,85 @@
+{
+  "_about": "Everyday words of children's lessons. Every entry is 'proposed' (nobody has confirmed the Malayalam words yet): only the WRONG words seen in real output are replaced, and every use is reported for teacher sign-off.",
+  "basket": {
+    "preferred": "കുട്ട",
+    "aliases": [
+      "കുപ്പി",
+      "ബാഗ്"
+    ],
+    "source_excludes": [
+      "box",
+      "boxes",
+      "bag",
+      "bags"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "baskets": {
+    "preferred": "കുട്ടകൾ",
+    "aliases": [
+      "കുപ്പികൾ",
+      "കുപ്പികള്‍",
+      "ബാഗുകള്‍"
+    ],
+    "source_excludes": [
+      "box",
+      "boxes",
+      "bag",
+      "bags"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "cup": {
+    "preferred": "കപ്പ്",
+    "aliases": [
+      "കുപ്പി"
+    ],
+    "source_excludes": [
+      "basket",
+      "baskets"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "cushion": {
+    "preferred": "തലയണ",
+    "aliases": [
+      "കുസൃതി",
+      "കുഷൻ"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "mat": {
+    "preferred": "പായ",
+    "aliases": [
+      "മേശ",
+      "മട്ട്"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "banana": {
+    "preferred": "വാഴപ്പഴം",
+    "aliases": [
+      "പപ്പായ"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  },
+  "yellow": {
+    "preferred": "മഞ്ഞ",
+    "aliases": [
+      "നാരങ്ങയുള്ള"
+    ],
+    "source_excludes": [
+      "lemon",
+      "lemons",
+      "orange"
+    ],
+    "subject": "everyday",
+    "status": "proposed"
+  }
+}

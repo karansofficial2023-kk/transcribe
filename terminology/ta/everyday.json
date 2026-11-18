@@ -1,0 +1,9 @@
+{
+  "_about": "Everyday words of children's lessons. Every entry is 'proposed' (nobody has confirmed the Tamil words yet): only the WRONG words seen in real output are replaced, and every use is reported for teacher sign-off. A teacher turns an entry into 'approved' by changing its status.",
+  "basket": {"preferred": "கூடை", "aliases": ["குப்பையை=>கூடையை", "கேட்டிலும்=>கூடையிலும்", "குப்பை", "கேட்"], "source_excludes": ["box", "boxes"], "subject": "everyday", "status": "proposed"},
+  "baskets": {"preferred": "கூடைகள்", "aliases": ["குவியல்கள்", "குவியல்"], "source_excludes": ["box", "boxes"], "subject": "everyday", "status": "proposed"},
+  "cushion": {"preferred": "தலையணை", "aliases": ["கட்டி"], "subject": "everyday", "status": "proposed"},
+  "mat": {"preferred": "மேட்", "aliases": ["மடியை=>மேட்டை", "மடி=>மேட்", "மேஜை=>மேட்", "மேசை=>மேட்"], "subject": "everyday", "status": "proposed"},
+  "toy": {"preferred": "பொம்மை", "aliases": ["விளையாட்டு"], "subject": "everyday", "status": "proposed"},
+  "banana": {"preferred": "வாழைப்பழம்", "aliases": ["வாழை"], "subject": "everyday", "status": "proposed"}
+}

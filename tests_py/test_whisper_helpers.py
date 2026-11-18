@@ -217,3 +217,22 @@ class ClosingWordsAreAppended(unittest.TestCase):
     def test_nothing_to_add_when_the_transcript_reaches_the_end(self):
         added, _ = self._run([self.word("x", 9.0)], [self.word("x", 9.0)], main_end=9.0, total=10.0)
         self.assertEqual(added, 0)
+
+
+class WordRescueTest(unittest.TestCase):
+    @staticmethod
+    def word(text, start, probability):
+        return {"word": text, "start": start, "end": start + 0.4, "probability": probability}
+
+    def test_a_truncated_last_word_is_replaced_by_the_confident_full_word(self):
+        old = self.word("hun.", 132.0, 0.495)
+        choice = w.better_reading(old, [self.word("hunt!", 132.05, 0.99)])
+        self.assertEqual(choice["word"], "hunt!")
+        self.assertEqual(w._keep_punctuation("hun.", "hunt"), "hunt.")
+
+    def test_an_unrelated_or_less_confident_word_is_not_taken(self):
+        old = self.word("hun", 132.0, 0.5)
+        self.assertIsNone(w.better_reading(old, [self.word("banana", 132.0, 0.99)]))             # not similar
+        self.assertIsNone(w.better_reading(old, [self.word("hunt", 132.0, 0.6)]))                # not clearly more confident
+        self.assertIsNone(w.better_reading(old, [self.word("hunt", 140.0, 0.99)]))               # another place in the audio
+        self.assertIsNone(w.better_reading(old, [self.word("hun", 132.0, 0.99)]))                # same word

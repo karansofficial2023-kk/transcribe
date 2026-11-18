@@ -49,6 +49,9 @@ public final class TerminologyGlossary {
                 JsonObject value = entry.getValue().getAsJsonObject();
                 String preferred = value.has("preferred") ? value.get("preferred").getAsString() : "";
                 if (preferred.isBlank()) continue;
+                // "proposed" entries (words nobody has confirmed yet) are used only by the Python refine step, which reports every use
+                String status = value.has("status") ? value.get("status").getAsString() : "approved";
+                if (!status.equalsIgnoreCase("approved")) continue;
                 List<String> aliases = new ArrayList<>();
                 if (value.has("aliases") && value.get("aliases").isJsonArray())
                     value.getAsJsonArray("aliases").forEach(a -> aliases.add(a.getAsString()));
@@ -70,8 +73,11 @@ public final class TerminologyGlossary {
             if (!containsWord(source, term.source())) continue;
             if (term.sourceExcludes().stream().anyMatch(excluded -> containsWord(source, excluded))) continue;
             for (String alias : term.aliases()) {
-                if (!alias.isBlank() && containsWord(result, alias))
-                    result = replaceWord(result, alias, term.preferred());
+                // "wrong=>right" replaces exactly that form (for an inflected word); a plain alias becomes the preferred word
+                String wrong = alias.contains("=>") ? alias.substring(0, alias.indexOf("=>")).trim() : alias;
+                String right = alias.contains("=>") ? alias.substring(alias.indexOf("=>") + 2).trim() : term.preferred();
+                if (!wrong.isBlank() && !right.isBlank() && containsWord(result, wrong))
+                    result = replaceWord(result, wrong, right);
             }
         }
         return result;

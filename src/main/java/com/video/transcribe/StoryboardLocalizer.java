@@ -347,7 +347,7 @@ public final class StoryboardLocalizer {
                     // plainly unrelated. The bilingual audit below decides faithfulness.
                     if (kept < 0.25) { rejected = "its back-translation kept only " + Math.round(kept * 100) + "% of the key words"; continue; }
                     String prompt = "English source: " + original.getSentence() + "\n" + promptLanguage + " candidate: " + candidate
-                        + "\nCheck every scientific agent, action, object, negation, formula, number and unit. "
+                        + "\nCheck every agent, action, object (including everyday nouns such as fruit, toys and home items), negation, formula, number and unit. "
                         + "Mark faithful false if any claim is lost, invented, or changed. Return JSON only.";
                     var audit = com.google.gson.JsonParser.parseString(ollama.generateStructured(
                         "You are a strict bilingual science-lesson translation auditor. Do not infer facts absent from the source.",
@@ -474,11 +474,11 @@ public final class StoryboardLocalizer {
             }
             try {
                 var answer = com.google.gson.JsonParser.parseString(ollama.generateStructured(
-                    "You are a strict bilingual Grade 10 science translation examiner. Compare each pair literally. "
-                    + "Check entities, actions, negation, values, units, formulas and technical terms. "
+                    "You are a strict bilingual translation examiner for educational videos (school science lessons and early-learning videos for young children). Compare each pair literally. "
+                    + "Check entities (objects, fruit, animals, people, places), actions, negation, values, units, formulas and technical terms; a wrong everyday noun (banana translated as potato, leaf as flower) is a clear factual change. "
                     + "Use adjacent English only to resolve ambiguous words. Judge only whether the " + promptLanguage + " preserves "
                     + "its paired English line; facts in adjacent lines must not be required or credited. "
-                    + "If the paired English appears scientifically wrong or ambiguous, classify it as source_wording_issue or source_formula_ambiguity and keep faithful true when " + promptLanguage + " preserves it; never blame " + promptLanguage + " for a source defect. "
+                    + "If the paired English appears factually wrong or ambiguous, classify it as source_wording_issue or source_formula_ambiguity and keep faithful true when " + promptLanguage + " preserves it; never blame " + promptLanguage + " for a source defect. "
                     + "Do not flag style, fluency, synonyms, or emotional nuance. Do not invent a correction. "
                     + "Mark faithful false only for a clear omission or factual change and quote the exact differing phrases in concern. "
                     + "If uncertain, mark faithful true. Return every id once as JSON findings.",
@@ -493,8 +493,12 @@ public final class StoryboardLocalizer {
                     // hydrochloric acid translated as hydrogen peroxide). faithful=false means the Hindi diverges: never advisory.
                     if (!finding.get("faithful").getAsBoolean()) {
                         addSemanticReview(source, result, id - 1, "hindi_translation_error: " + finding.get("concern").getAsString());
-                    } else if (classification.equals("source_wording_issue") || classification.equals("source_formula_ambiguity")) {
+                    } else if (classification.equals("source_formula_ambiguity")) {
                         addSemanticReview(source, result, id - 1, classification + ": " + finding.get("concern").getAsString());
+                    } else if (classification.equals("source_wording_issue")) {
+                        // a remark about the ENGLISH wording, not about the translation: it used to flag almost every line of a children's video
+                        // (nearly 50 flags for 46 lines) and buried the real errors, so it is only logged
+                        logger.info("Audit remark on the English wording of line {}: {}", id, finding.get("concern").getAsString());
                     }
                 }
                 for (int id = start + 1; id <= end; id++) {
@@ -556,7 +560,7 @@ public final class StoryboardLocalizer {
                 if (candidate.isBlank() || candidate.equals(translated.getSentence())
                     || StoryboardTranslator.problem(original.getSentence(), candidate, to) != null) continue;
                 String auditPrompt = "English source: " + original.getSentence() + "\n" + promptLanguage + " candidate: " + candidate
-                    + "\nCompare literally. Ignore style. Check scientific entities, actions, negation, "
+                    + "\nCompare literally. Ignore style. Check entities (including everyday nouns), actions, negation, "
                     + "formulas, numbers and units. If uncertain, mark faithful false. Return JSON only.";
                 var audit = com.google.gson.JsonParser.parseString(ollama.generateStructured(
                     "You are a strict bilingual translation auditor. Do not infer facts absent from the English source.",
