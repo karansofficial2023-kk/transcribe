@@ -438,7 +438,8 @@ public final class StoryboardQualityGate {
         return value.contains("full-frame visual coverage")
             && value.contains("foreground-background separation")
             && value.contains("camera distance and angle")
-            && value.contains("controlled realistic lighting")
+            // PREMIUM_STILL_CONTRACT says "authentic laboratory or studio lighting" since b82ccaf; older storyboards say "controlled realistic lighting"
+            && (value.contains("controlled realistic lighting") || value.contains("authentic laboratory or studio lighting"))
             && value.contains("stable professional composition")
             && value.contains("safe margins for renderer overlays");
     }
