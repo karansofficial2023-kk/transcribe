@@ -12,7 +12,7 @@ param(
     [string]$TargetLanguages = 'hi',
 
     [switch]$RequireOllamaAudit,
-    [string]$OllamaExe = 'C:\Users\User\AppData\Local\Programs\Ollama\ollama.exe'
+    [string]$OllamaExe = $(if ($IsLinux) { '/usr/local/bin/ollama' } else { 'C:\Users\User\AppData\Local\Programs\Ollama\ollama.exe' })
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,11 +58,13 @@ $materialsDir = Join-Path $runRoot 'materials'
 $tempDir = Join-Path $runRoot 'temp'
 $null = New-Item -ItemType Directory -Path $outputPath, $materialsDir, $tempDir -Force
 
+# PowerShell 7 on Linux (the 48 GB server): java has no .exe and the Maven wrapper is ./mvnw
+$javaExe = if ($IsLinux) { 'bin/java' } else { 'bin\java.exe' }
 $javaHome = $env:JAVA_HOME
-if ([string]::IsNullOrWhiteSpace($javaHome) -or -not (Test-Path -LiteralPath (Join-Path $javaHome 'bin\java.exe'))) {
-    $javaHome = 'C:\Program Files\Java\jdk-17'
+if ([string]::IsNullOrWhiteSpace($javaHome) -or -not (Test-Path -LiteralPath (Join-Path $javaHome $javaExe))) {
+    $javaHome = if ($IsLinux) { '/usr/lib/jvm/java-17-openjdk-amd64' } else { 'C:\Program Files\Java\jdk-17' }
 }
-if (-not (Test-Path -LiteralPath (Join-Path $javaHome 'bin\java.exe'))) {
+if (-not (Test-Path -LiteralPath (Join-Path $javaHome $javaExe))) {
     throw 'Java 17 is required. Install it or set JAVA_HOME before running Transcribe.'
 }
 
@@ -93,7 +95,7 @@ try {
         [Environment]::SetEnvironmentVariable($name, [string]$overrides[$name], 'Process')
     }
     Set-Location -LiteralPath $projectRoot
-    & (Join-Path $projectRoot 'mvnw.cmd') '-Dmaven.test.skip=true' 'spring-boot:run'
+    & (Join-Path $projectRoot $(if ($IsLinux) { 'mvnw' } else { 'mvnw.cmd' })) '-Dmaven.test.skip=true' 'spring-boot:run'
     if ($LASTEXITCODE -ne 0) {
         throw "Transcribe translation queue failed with exit code $LASTEXITCODE. Check its per-video status files in $outputPath."
     }
